@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Release Tracker</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div class="container">
+        <!-- Header -->
+        <header>
+            <h1>🎬 Release Tracker</h1>
+            <p>Upcoming Movies, Series & Games</p>
+        </header>
+
+        <!-- Search Bar -->
+        <div class="search-bar">
+            <input 
+                type="text" 
+                id="searchInput" 
+                placeholder="Search releases..."
+            >
+            <button id="searchBtn">Search</button>
+        </div>
+
+        <!-- Category Filters -->
+        <div class="filters">
+            <button class="filter-btn active" data-category="all">All</button>
+            <button class="filter-btn" data-category="film">🎬 Films</button>
+            <button class="filter-btn" data-category="series">📺 Series</button>
+            <button class="filter-btn" data-category="game">🎮 Games</button>
+        </div>
+
+        <!-- Loading Spinner -->
+        <div id="loading" class="loading">
+            <div class="spinner"></div>
+            <p>Loading releases...</p>
+        </div>
+
+        <!-- Error Message -->
+        <div id="error" class="error" style="display: none;">
+            <p>⚠️ <span id="errorMessage"></span></p>
+            <button onclick="loadReleases()">Try Again</button>
+        </div>
+
+        <!-- Release Cards Grid -->
+        <div id="releaseGrid" class="release-grid"></div>
+
+        <!-- Pagination -->
+        <div id="pagination" class="pagination">
+            <button id="prevBtn" disabled>← Previous</button>
+            <span id="pageInfo">Page 1 of 1</span>
+            <button id="nextBtn">Next →</button>
+        </div>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>
