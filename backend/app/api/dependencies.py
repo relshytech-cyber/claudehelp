@@ -2,6 +2,7 @@
 """
 FastAPI dependencies for security and rate limiting.
 """
+import hmac
 from fastapi import Request, HTTPException, Depends, Header
 from fastapi.security import APIKeyHeader
 from typing import Optional
@@ -69,4 +70,3 @@ def get_rate_limit_headers(request: Request) -> dict:
     return getattr(request.state, "rate_limit_headers", {})
 
 
-import hmac  # Add to imports at top
