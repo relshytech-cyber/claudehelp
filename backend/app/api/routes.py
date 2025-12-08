@@ -1,7 +1,4 @@
-# app/api/routes.py
-"""
-API endpoints for the release tracker.
-"""
+import httpx
 from fastapi import APIRouter, Depends, Query, HTTPException, Request, Response
 from sqlalchemy import select, func, or_, and_
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -247,3 +244,78 @@ async def get_sources(db: AsyncSession = Depends(get_db)):
         )
         for s in sources
     ]
+    
+@router.get("/games")
+async def get_external_games(
+    page: int = Query(1, ge=1),
+    page_size: int = Query(10, ge=1, le=40),
+    query: Optional[str] = None  # Add support for search
+):
+    """
+    Fetches UPCOMING games from RAWG.
+    """
+    api_key = settings.rawg_api_key
+    if not api_key:
+        raise HTTPException(status_code=500, detail="RAWG API Key missing")
+
+    url = "https://api.rawg.io/api/games"
+    
+    # 1. CALCULATE DATES (Today -> 1 Year from now)
+    today = date.today()
+    next_year = today + timedelta(days=365)
+    date_range = f"{today},{next_year}"
+
+    # 2. BUILD PARAMETERS
+    params = {
+        "key": api_key,
+        "page": page,
+        "page_size": page_size,
+    }
+
+    if query:
+        # If searching, we search everything, but sort by newest first
+        params["search"] = query
+        params["ordering"] = "-released" 
+    else:
+        # If NOT searching, show UPCOMING releases
+        params["dates"] = date_range      # Filter: Future dates only
+        params["ordering"] = "released"   # Sort: Soonest first
+
+    async with httpx.AsyncClient() as client:
+        try:
+            response = await client.get(url, params=params, timeout=10.0)
+            response.raise_for_status()
+            data = response.json()
+            
+            formatted_games = []
+            
+            for game in data.get("results", []):
+                # Handle missing image
+                image = game.get("background_image")
+                
+                formatted_games.append({
+                    "id": game.get("id"),
+                    "title": game.get("name"),
+                    "original_title": game.get("name"),
+                    # RAWG list endpoint doesn't give summary, use fallback
+                    "summary": "Click for details", 
+                    "release_date": game.get("released"),
+                    "category": "game",
+                    "poster_url": image,
+                    "popularity": game.get("rating", 0) * 20,
+                    "is_tracked": False
+                })
+            
+            return {
+                "releases": formatted_games,
+                "total": data.get("count", 0),
+                "page": page,
+                "pageSize": page_size
+            }
+            
+        except httpx.HTTPStatusError as e:
+            print(f"RAWG Error: {e}")
+            raise HTTPException(status_code=e.response.status_code, detail="External API Error")
+        except Exception as e:
+            print(f"Connection Error: {e}")
+            raise HTTPException(status_code=500, detail="Could not connect to Game API")

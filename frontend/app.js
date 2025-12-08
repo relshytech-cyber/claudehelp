@@ -19,11 +19,14 @@ const nextBtn = document.getElementById('nextBtn');
 const pageInfo = document.getElementById('pageInfo');
 const filterBtns = document.querySelectorAll('.filter-btn');
 const pagination = document.getElementById('pagination');
+const menuToggle = document.getElementById('menuToggle');
+const sidebar = document.querySelector('.sidebar');
 
 // Initialize
 document.addEventListener('DOMContentLoaded', () => {
     loadReleases();
     setupEventListeners();
+    setupSidebar();
 });
 
 // Event Listeners
@@ -50,6 +53,7 @@ function setupEventListeners() {
         if (currentPage > 1) {
             currentPage--;
             loadReleases();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
         }
     });
 
@@ -57,8 +61,68 @@ function setupEventListeners() {
         if (currentPage < totalPages) {
             currentPage++;
             loadReleases();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
         }
     });
+}
+
+// Sidebar functionality
+function setupSidebar() {
+    // Mobile menu toggle
+    if (menuToggle) {
+        menuToggle.addEventListener('click', () => {
+            sidebar.classList.toggle('open');
+            toggleOverlay();
+        });
+    }
+
+    // Sidebar navigation
+    document.querySelectorAll('.sidebar-nav li').forEach(item => {
+        item.addEventListener('click', function(e) {
+            // Remove active class from all items
+            document.querySelectorAll('.sidebar-nav li').forEach(i => i.classList.remove('active'));
+            // Add active to clicked item
+            this.classList.add('active');
+            
+            // Close sidebar on mobile after selection
+            if (window.innerWidth <= 768) {
+                sidebar.classList.remove('open');
+                removeOverlay();
+            }
+        });
+    });
+
+    // Close sidebar when clicking outside on mobile
+    document.addEventListener('click', (e) => {
+        if (window.innerWidth <= 768) {
+            if (!sidebar.contains(e.target) && !menuToggle.contains(e.target)) {
+                sidebar.classList.remove('open');
+                removeOverlay();
+            }
+        }
+    });
+}
+
+// Overlay functions for mobile sidebar
+function toggleOverlay() {
+    let overlay = document.querySelector('.sidebar-overlay');
+    if (!overlay) {
+        overlay = document.createElement('div');
+        overlay.className = 'sidebar-overlay';
+        document.body.appendChild(overlay);
+        overlay.addEventListener('click', () => {
+            sidebar.classList.remove('open');
+            removeOverlay();
+        });
+    }
+    overlay.classList.toggle('active');
+}
+
+function removeOverlay() {
+    const overlay = document.querySelector('.sidebar-overlay');
+    if (overlay) {
+        overlay.classList.remove('active');
+    }
 }
 
 // Search Handler
@@ -71,40 +135,84 @@ function handleSearch() {
 // Load Releases from API
 async function loadReleases() {
     showLoading();
+    console.log("Loading releases...");
 
     try {
-        // Build URL with parameters
+        // 1. SET PAGE SIZE TO 12 (Fixes the 6-then-4 layout issue)
+        const size = 12; 
+        
         const params = new URLSearchParams({
             page: currentPage.toString(),
-            pageSize: '20'
+            pageSize: size.toString()
         });
-
-        if (currentCategory !== 'all') {
-            params.append('category', currentCategory);
-        }
 
         if (currentQuery) {
             params.append('query', currentQuery);
         }
 
-        const response = await fetch(`${API_BASE}/releases?${params}`);
+        let combinedReleases = [];
+        let maxPages = 1;
 
-        if (!response.ok) {
-            throw new Error(`HTTP error! status: ${response.status}`);
+        // 2. LOGIC FOR "ALL" (FETCING BOTH)
+        if (currentCategory === 'all') {
+            // Fetch Local DB (Movies/Series) AND External API (Games) simultaneously
+            const [localRes, gameRes] = await Promise.all([
+                fetch(`${API_BASE}/releases?${params}`),
+                fetch(`${API_BASE}/games?${params}`)
+            ]);
+
+            const localData = await localRes.json();
+            const gameData = await gameRes.json();
+
+            // Combine the arrays
+            const movies = localData.releases || [];
+            const games = gameData.releases || [];
+            combinedReleases = [...movies, ...games];
+
+            // Calculate max pages (take the higher number of the two sources)
+            const localPages = localData.totalPages || 1;
+            const gamePages = Math.ceil((gameData.total || 0) / size);
+            maxPages = Math.max(localPages, gamePages);
+
+        } 
+        // 3. LOGIC FOR SPECIFIC CATEGORIES
+        else {
+            let endpoint = '/releases'; // Default to local DB
+            
+            if (currentCategory === 'game') {
+                endpoint = '/games';    // Switch to RAWG
+            } else {
+                params.append('category', currentCategory);
+            }
+
+            const response = await fetch(`${API_BASE}${endpoint}?${params}`);
+            const data = await response.json();
+            
+            combinedReleases = data.releases || [];
+            
+            if (data.total && data.pageSize) {
+                maxPages = Math.ceil(data.total / data.pageSize);
+            } else {
+                maxPages = data.totalPages || 1;
+            }
         }
 
-        const data = await response.json();
-        
-        totalPages = data.totalPages;
-        
-        displayReleases(data.releases);
-        updatePagination(data);
+        // 4. SORT MIXED RESULTS BY DATE (Soonest first)
+        combinedReleases.sort((a, b) => {
+            const dateA = new Date(a.release_date || a.releaseDate || '9999-12-31');
+            const dateB = new Date(b.release_date || b.releaseDate || '9999-12-31');
+            return dateA - dateB;
+        });
+
+        totalPages = maxPages;
+        displayReleases(combinedReleases);
+        updatePagination({ page: currentPage, totalPages: maxPages });
 
     } catch (err) {
+        console.error(err);
         showError(err.message);
     }
 }
-
 // Display Releases
 function displayReleases(releases) {
     hideLoading();
@@ -134,21 +242,26 @@ function createCard(release) {
         game: '🎮'
     };
 
-    const poster = release.posterUrl
-        ? `<img src="${release.posterUrl}" alt="${release.title}" loading="lazy">`
+    // === FIX 2: HANDLE SNAKE_CASE VS CAMELCASE ===
+    // The backend sends "poster_url", JS code was looking for "posterUrl"
+    const imageUrl = release.poster_url || release.posterUrl;
+    const releaseDate = release.release_date || release.releaseDate;
+
+    const poster = imageUrl
+        ? `<img src="${imageUrl}" alt="${escapeHtml(release.title)}" loading="lazy">`
         : `<div class="no-poster">${categoryEmoji[release.category] || '🎬'}</div>`;
 
-    const rating = release.rating
-        ? `<div class="rating">⭐ ${release.rating.toFixed(1)}</div>`
+    const rating = release.popularity
+        ? `<div class="rating">⭐ ${(release.popularity / 20).toFixed(1)}</div>` // Convert 100-scale to 5-star
         : '';
 
-    const date = release.releaseDate
-        ? formatDate(release.releaseDate)
+    const date = releaseDate
+        ? formatDate(releaseDate)
         : 'TBA';
 
-    const genres = release.genres.slice(0, 3)
-        .map(g => `<span class="genre-tag">${g}</span>`)
-        .join('');
+    const genres = release.genres && release.genres.length > 0
+        ? release.genres.slice(0, 3).map(g => `<span class="genre-tag">${escapeHtml(g)}</span>`).join('')
+        : '';
 
     return `
         <div class="release-card" onclick="openDetails(${release.id})">

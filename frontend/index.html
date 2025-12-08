@@ -7,52 +7,205 @@
     <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-    <div class="container">
-        <!-- Header -->
-        <header>
-            <h1>🎬 Release Tracker</h1>
-            <p>Upcoming Movies, Series & Games</p>
+    <!-- Sidebar -->
+    <aside class="sidebar">
+        <div class="sidebar-logo">
+            <h1>Release Tracker</h1>
+        </div>
+
+        <!-- Public Section -->
+        <div class="sidebar-section">
+            <div class="sidebar-section-title">Browse</div>
+            <ul class="sidebar-nav">
+                <li class="active">
+                    <a href="#">
+                        <span class="icon">
+                            <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+                                <path d="M2 6L8 2L14 6V13C14 13.5304 13.7893 14.0391 13.4142 14.4142C13.0391 14.7893 12.5304 15 12 15H4C3.46957 15 2.96086 14.7893 2.58579 14.4142C2.21071 14.0391 2 13.5304 2 13V6Z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                            </svg>
+                        </span>
+                        Dashboard
+                    </a>
+                </li>
+                <li>
+                    <a href="#">
+                        <span class="icon">
+                            <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+                                <rect x="2" y="3" width="12" height="10" rx="2" stroke="currentColor" stroke-width="2"/>
+                                <path d="M6 3V1M10 3V1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                            </svg>
+                        </span>
+                        Films
+                    </a>
+                </li>
+                <li>
+                    <a href="#">
+                        <span class="icon">
+                            <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+                                <rect x="2" y="4" width="12" height="8" rx="1" stroke="currentColor" stroke-width="2"/>
+                                <path d="M2 7H14" stroke="currentColor" stroke-width="2"/>
+                            </svg>
+                        </span>
+                        Series
+                    </a>
+                </li>
+                <li>
+                    <a href="#">
+                        <span class="icon">
+                            <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+                                <circle cx="8" cy="8" r="6" stroke="currentColor" stroke-width="2"/>
+                                <path d="M8 5V8L10 10" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                            </svg>
+                        </span>
+                        Games
+                    </a>
+                </li>
+            </ul>
+        </div>
+
+        <!-- Personal Section -->
+        <div class="sidebar-section">
+            <div class="sidebar-section-title">Library</div>
+            <ul class="sidebar-nav">
+                <li>
+                    <a href="#">
+                        <span class="icon">
+                            <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+                                <path d="M8 2L9.5 6.5H14L10.5 9.5L12 14L8 11L4 14L5.5 9.5L2 6.5H6.5L8 2Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+                            </svg>
+                        </span>
+                        Watchlist
+                    </a>
+                </li>
+                <li>
+                    <a href="#">
+                        <span class="icon">
+                            <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+                                <path d="M13 4L6 11L3 8" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                            </svg>
+                        </span>
+                        Completed
+                    </a>
+                </li>
+                <li>
+                    <a href="#">
+                        <span class="icon">
+                            <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+                                <path d="M8 3V8L11 11" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                                <circle cx="8" cy="8" r="6" stroke="currentColor" stroke-width="2"/>
+                            </svg>
+                        </span>
+                        History
+                    </a>
+                </li>
+            </ul>
+        </div>
+
+        <!-- Settings Section -->
+        <div class="sidebar-section">
+            <ul class="sidebar-nav">
+                <li>
+                    <a href="#">
+                        <span class="icon">
+                            <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+                                <circle cx="8" cy="8" r="2" stroke="currentColor" stroke-width="2"/>
+                                <path d="M8 1V3M8 13V15M15 8H13M3 8H1M12.5 3.5L11 5M5 11L3.5 12.5M12.5 12.5L11 11M5 5L3.5 3.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                            </svg>
+                        </span>
+                        Settings
+                    </a>
+                </li>
+            </ul>
+        </div>
+    </aside>
+
+    <!-- Mobile Menu Toggle -->
+    <button class="menu-toggle" id="menuToggle">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+            <path d="M3 12H21M3 6H21M3 18H21" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+    </button>
+
+    <!-- Main Content Wrapper -->
+    <div class="main-wrapper">
+        <!-- Top Search Bar -->
+        <header class="top-bar">
+            <div class="search-container">
+                <svg class="search-icon" width="20" height="20" viewBox="0 0 20 20" fill="none">
+                    <circle cx="9" cy="9" r="6" stroke="currentColor" stroke-width="2"/>
+                    <path d="M13 13L17 17" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                </svg>
+                <input 
+                    type="text" 
+                    id="searchInput" 
+                    class="search-input" 
+                    placeholder="Search for movies, series, games..."
+                >
+                <button id="searchBtn" class="search-btn">Search</button>
+            </div>
+            <div class="top-bar-actions">
+                <button class="top-bar-btn" title="Notifications">
+                    <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
+                        <path d="M15 6C15 4.67392 14.4732 3.40215 13.5355 2.46447C12.5979 1.52678 11.3261 1 10 1C8.67392 1 7.40215 1.52678 6.46447 2.46447C5.52678 3.40215 5 4.67392 5 6C5 11 3 13 3 13H17C17 13 15 11 15 6Z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                        <path d="M11.73 17C11.5542 17.3031 11.3019 17.5547 10.9982 17.7295C10.6946 17.9044 10.3504 17.9965 10 17.9965C9.64964 17.9965 9.30541 17.9044 9.00179 17.7295C8.69818 17.5547 8.44583 17.3031 8.27002 17" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                </button>
+                <div class="user-avatar"></div>
+            </div>
         </header>
 
-        <!-- Search Bar -->
-        <div class="search-bar">
-            <input 
-                type="text" 
-                id="searchInput" 
-                placeholder="Search releases..."
-            >
-            <button id="searchBtn">Search</button>
-        </div>
+        <!-- Main Content -->
+        <main class="main-content">
+            <!-- Page Header -->
+            <div class="page-header">
+                <h1 class="page-title">Upcoming Releases</h1>
+                <p class="page-subtitle">Discover and track the latest entertainment releases</p>
+            </div>
 
-        <!-- Category Filters -->
-        <div class="filters">
-            <button class="filter-btn active" data-category="all">All</button>
-            <button class="filter-btn" data-category="film">🎬 Films</button>
-            <button class="filter-btn" data-category="series">📺 Series</button>
-            <button class="filter-btn" data-category="game">🎮 Games</button>
-        </div>
+            <!-- Category Filters -->
+            <div class="filters">
+                <button class="filter-btn active" data-category="all">All Releases</button>
+                <button class="filter-btn" data-category="film">Movies</button>
+                <button class="filter-btn" data-category="series">TV Series</button>
+                <button class="filter-btn" data-category="game">Games</button>
+            </div>
 
-        <!-- Loading Spinner -->
-        <div id="loading" class="loading">
-            <div class="spinner"></div>
-            <p>Loading releases...</p>
-        </div>
+            <!-- Loading Spinner -->
+            <div id="loading" class="loading" style="display: none;">
+                <div class="spinner"></div>
+                <p>Loading releases...</p>
+            </div>
 
-        <!-- Error Message -->
-        <div id="error" class="error" style="display: none;">
-            <p>⚠️ <span id="errorMessage"></span></p>
-            <button onclick="loadReleases()">Try Again</button>
-        </div>
+            <!-- Error Message -->
+            <div id="error" class="error" style="display: none;">
+                <svg width="48" height="48" viewBox="0 0 48 48" fill="none">
+                    <circle cx="24" cy="24" r="22" stroke="currentColor" stroke-width="2"/>
+                    <path d="M24 14V26M24 32V34" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>
+                </svg>
+                <p><span id="errorMessage"></span></p>
+                <button onclick="loadReleases()">Try Again</button>
+            </div>
 
-        <!-- Release Cards Grid -->
-        <div id="releaseGrid" class="release-grid"></div>
+            <!-- Release Cards Grid -->
+            <div id="releaseGrid" class="release-grid"></div>
 
-        <!-- Pagination -->
-        <div id="pagination" class="pagination">
-            <button id="prevBtn" disabled>← Previous</button>
-            <span id="pageInfo">Page 1 of 1</span>
-            <button id="nextBtn">Next →</button>
-        </div>
+            <!-- Pagination -->
+            <div id="pagination" class="pagination">
+                <button id="prevBtn" class="pagination-btn" disabled>
+                    <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
+                        <path d="M12 16L6 10L12 4" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                    Previous
+                </button>
+                <span id="pageInfo">Page 1 of 1</span>
+                <button id="nextBtn" class="pagination-btn">
+                    Next
+                    <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
+                        <path d="M8 4L14 10L8 16" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                </button>
+            </div>
+        </main>
     </div>
 
     <script src="app.js"></script>
