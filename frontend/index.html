@@ -4,210 +4,479 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Release Tracker</title>
-    <link rel="stylesheet" href="styles.css">
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <style>
+        body { margin: 0; padding: 0; }
+        #root { width: 100%; height: 100vh; }
+    </style>
 </head>
 <body>
-    <!-- Sidebar -->
-    <aside class="sidebar">
-        <div class="sidebar-logo">
-            <h1>Release Tracker</h1>
-        </div>
+    <div id="root"></div>
+    
+    <script type="text/babel">
+        const { useState, useEffect } = React;
 
-        <!-- Public Section -->
-        <div class="sidebar-section">
-            <div class="sidebar-section-title">Browse</div>
-            <ul class="sidebar-nav">
-                <li class="active">
-                    <a href="#">
-                        <span class="icon">
-                            <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
-                                <path d="M2 6L8 2L14 6V13C14 13.5304 13.7893 14.0391 13.4142 14.4142C13.0391 14.7893 12.5304 15 12 15H4C3.46957 15 2.96086 14.7893 2.58579 14.4142C2.21071 14.0391 2 13.5304 2 13V6Z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-                            </svg>
-                        </span>
-                        Dashboard
-                    </a>
-                </li>
-                <li>
-                    <a href="#">
-                        <span class="icon">
-                            <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
-                                <rect x="2" y="3" width="12" height="10" rx="2" stroke="currentColor" stroke-width="2"/>
-                                <path d="M6 3V1M10 3V1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-                            </svg>
-                        </span>
-                        Films
-                    </a>
-                </li>
-                <li>
-                    <a href="#">
-                        <span class="icon">
-                            <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
-                                <rect x="2" y="4" width="12" height="8" rx="1" stroke="currentColor" stroke-width="2"/>
-                                <path d="M2 7H14" stroke="currentColor" stroke-width="2"/>
-                            </svg>
-                        </span>
-                        Series
-                    </a>
-                </li>
-                <li>
-                    <a href="#">
-                        <span class="icon">
-                            <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
-                                <circle cx="8" cy="8" r="6" stroke="currentColor" stroke-width="2"/>
-                                <path d="M8 5V8L10 10" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-                            </svg>
-                        </span>
-                        Games
-                    </a>
-                </li>
-            </ul>
-        </div>
+        const API_BASE = 'http://localhost:8000/api/v1';
 
-        <!-- Personal Section -->
-        <div class="sidebar-section">
-            <div class="sidebar-section-title">Library</div>
-            <ul class="sidebar-nav">
-                <li>
-                    <a href="#">
-                        <span class="icon">
-                            <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
-                                <path d="M8 2L9.5 6.5H14L10.5 9.5L12 14L8 11L4 14L5.5 9.5L2 6.5H6.5L8 2Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
-                            </svg>
-                        </span>
-                        Watchlist
-                    </a>
-                </li>
-                <li>
-                    <a href="#">
-                        <span class="icon">
-                            <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
-                                <path d="M13 4L6 11L3 8" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-                            </svg>
-                        </span>
-                        Completed
-                    </a>
-                </li>
-                <li>
-                    <a href="#">
-                        <span class="icon">
-                            <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
-                                <path d="M8 3V8L11 11" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-                                <circle cx="8" cy="8" r="6" stroke="currentColor" stroke-width="2"/>
-                            </svg>
-                        </span>
-                        History
-                    </a>
-                </li>
-            </ul>
-        </div>
+        const SearchIcon = () => (
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <circle cx="11" cy="11" r="8"></circle>
+                <path d="m21 21-4.35-4.35"></path>
+            </svg>
+        );
 
-        <!-- Settings Section -->
-        <div class="sidebar-section">
-            <ul class="sidebar-nav">
-                <li>
-                    <a href="#">
-                        <span class="icon">
-                            <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
-                                <circle cx="8" cy="8" r="2" stroke="currentColor" stroke-width="2"/>
-                                <path d="M8 1V3M8 13V15M15 8H13M3 8H1M12.5 3.5L11 5M5 11L3.5 12.5M12.5 12.5L11 11M5 5L3.5 3.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-                            </svg>
-                        </span>
-                        Settings
-                    </a>
-                </li>
-            </ul>
-        </div>
-    </aside>
+        const ReleaseTracker = () => {
+            const [activeTab, setActiveTab] = useState('discover');
+            const [searchQuery, setSearchQuery] = useState('');
+            const [recentlyViewed, setRecentlyViewed] = useState([]);
+            const [filmsAndSeries, setFilmsAndSeries] = useState([]);
+            const [games, setGames] = useState([]);
+            const [loading, setLoading] = useState(true);
+            const [error, setError] = useState(null);
 
-    <!-- Mobile Menu Toggle -->
-    <button class="menu-toggle" id="menuToggle">
-        <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
-            <path d="M3 12H21M3 6H21M3 18H21" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-        </svg>
-    </button>
+            useEffect(() => {
+                loadData();
+            }, []);
 
-    <!-- Main Content Wrapper -->
-    <div class="main-wrapper">
-        <!-- Top Search Bar -->
-        <header class="top-bar">
-            <div class="search-container">
-                <svg class="search-icon" width="20" height="20" viewBox="0 0 20 20" fill="none">
-                    <circle cx="9" cy="9" r="6" stroke="currentColor" stroke-width="2"/>
-                    <path d="M13 13L17 17" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-                </svg>
-                <input 
-                    type="text" 
-                    id="searchInput" 
-                    class="search-input" 
-                    placeholder="Search for movies, series, games..."
-                >
-                <button id="searchBtn" class="search-btn">Search</button>
-            </div>
-            <div class="top-bar-actions">
-                <button class="top-bar-btn" title="Notifications">
-                    <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
-                        <path d="M15 6C15 4.67392 14.4732 3.40215 13.5355 2.46447C12.5979 1.52678 11.3261 1 10 1C8.67392 1 7.40215 1.52678 6.46447 2.46447C5.52678 3.40215 5 4.67392 5 6C5 11 3 13 3 13H17C17 13 15 11 15 6Z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-                        <path d="M11.73 17C11.5542 17.3031 11.3019 17.5547 10.9982 17.7295C10.6946 17.9044 10.3504 17.9965 10 17.9965C9.64964 17.9965 9.30541 17.9044 9.00179 17.7295C8.69818 17.5547 8.44583 17.3031 8.27002 17" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-                    </svg>
-                </button>
-                <div class="user-avatar"></div>
-            </div>
-        </header>
+            const loadData = async () => {
+                setLoading(true);
+                setError(null);
+                
+                try {
+                    // Fetch all releases (for recently viewed)
+                    const allResponse = await fetch(`${API_BASE}/releases?pageSize=6`);
+                    const allData = await allResponse.json();
+                    setRecentlyViewed(allData.releases || []);
 
-        <!-- Main Content -->
-        <main class="main-content">
-            <!-- Page Header -->
-            <div class="page-header">
-                <h1 class="page-title">Upcoming Releases</h1>
-                <p class="page-subtitle">Discover and track the latest entertainment releases</p>
-            </div>
+                    // Fetch films and series
+                    const filmsResponse = await fetch(`${API_BASE}/releases?category=film&pageSize=6`);
+                    const seriesResponse = await fetch(`${API_BASE}/releases?category=series&pageSize=6`);
+                    const filmsData = await filmsResponse.json();
+                    const seriesData = await seriesResponse.json();
+                    
+                    // Combine films and series
+                    const combined = [...(filmsData.releases || []), ...(seriesData.releases || [])].slice(0, 6);
+                    setFilmsAndSeries(combined);
 
-            <!-- Category Filters -->
-            <div class="filters">
-                <button class="filter-btn active" data-category="all">All Releases</button>
-                <button class="filter-btn" data-category="film">Movies</button>
-                <button class="filter-btn" data-category="series">TV Series</button>
-                <button class="filter-btn" data-category="game">Games</button>
-            </div>
+                    // Fetch games
+                    const gamesResponse = await fetch(`${API_BASE}/games?pageSize=6`);
+                    const gamesData = await gamesResponse.json();
+                    setGames(gamesData.releases || []);
 
-            <!-- Loading Spinner -->
-            <div id="loading" class="loading" style="display: none;">
-                <div class="spinner"></div>
-                <p>Loading releases...</p>
-            </div>
+                } catch (err) {
+                    console.error('Error loading data:', err);
+                    setError('Failed to load releases. Make sure the backend is running on port 8000.');
+                } finally {
+                    setLoading(false);
+                }
+            };
 
-            <!-- Error Message -->
-            <div id="error" class="error" style="display: none;">
-                <svg width="48" height="48" viewBox="0 0 48 48" fill="none">
-                    <circle cx="24" cy="24" r="22" stroke="currentColor" stroke-width="2"/>
-                    <path d="M24 14V26M24 32V34" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>
-                </svg>
-                <p><span id="errorMessage"></span></p>
-                <button onclick="loadReleases()">Try Again</button>
-            </div>
+            const getStatusBadge = (status) => {
+                const badges = {
+                    delayed: { bg: '#f97316', text: 'DELAYED' },
+                    upcoming: { bg: '#22c55e', text: 'NEW' },
+                    released: { bg: '#06b6d4', text: 'TRACKING' },
+                    cancelled: { bg: '#ef4444', text: 'CANCELLED' }
+                };
+                return badges[status];
+            };
 
-            <!-- Release Cards Grid -->
-            <div id="releaseGrid" class="release-grid"></div>
+            const formatDate = (dateString) => {
+                if (!dateString) return 'TBA';
+                const date = new Date(dateString);
+                return date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+            };
 
-            <!-- Pagination -->
-            <div id="pagination" class="pagination">
-                <button id="prevBtn" class="pagination-btn" disabled>
-                    <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
-                        <path d="M12 16L6 10L12 4" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-                    </svg>
-                    Previous
-                </button>
-                <span id="pageInfo">Page 1 of 1</span>
-                <button id="nextBtn" class="pagination-btn">
-                    Next
-                    <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
-                        <path d="M8 4L14 10L8 16" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-                    </svg>
-                </button>
-            </div>
-        </main>
-    </div>
+            const ReleaseCard = ({ item }) => {
+                const badge = getStatusBadge(item.status);
+                const posterUrl = item.posterUrl || item.poster_url;
+                const releaseDate = item.releaseDate || item.release_date;
+                
+                return (
+                    <div className="release-card">
+                        <div className="ribbon"></div>
+                        {badge && (
+                            <div className="badge" style={{ backgroundColor: badge.bg }}>
+                                {badge.text}
+                            </div>
+                        )}
+                        <div className="poster">
+                            {posterUrl ? (
+                                <img src={posterUrl} alt={item.title} />
+                            ) : (
+                                <span className="icon-text">
+                                    {item.category === 'film' ? '🎬' : item.category === 'series' ? '📺' : '🎮'}
+                                </span>
+                            )}
+                        </div>
+                        <div className="info">
+                            <div className="title">{item.title}</div>
+                            <div className="date">{formatDate(releaseDate)}</div>
+                        </div>
+                    </div>
+                );
+            };
 
-    <script src="app.js"></script>
+            const Section = ({ title, items }) => (
+                <div className="section">
+                    <div className="section-header">
+                        <h2 className="section-title">{title}</h2>
+                        <button className="view-more">View more</button>
+                    </div>
+                    {loading ? (
+                        <div className="loading-text">Loading...</div>
+                    ) : items.length === 0 ? (
+                        <div className="no-data">No releases found</div>
+                    ) : (
+                        <div className="grid">
+                            {items.map((item) => (
+                                <ReleaseCard key={item.id} item={item} />
+                            ))}
+                        </div>
+                    )}
+                </div>
+            );
+
+            return (
+                <div className="app">
+                    <aside className="sidebar">
+                        <div className="logo">
+                            <h1>Site icon here</h1>
+                        </div>
+                        <nav className="nav">
+                            <button
+                                onClick={() => setActiveTab('discover')}
+                                className={activeTab === 'discover' ? 'nav-btn active' : 'nav-btn'}
+                            >
+                                Discover
+                            </button>
+                            <button
+                                onClick={() => setActiveTab('library')}
+                                className={activeTab === 'library' ? 'nav-btn active' : 'nav-btn'}
+                            >
+                                Library
+                            </button>
+                            <button
+                                onClick={() => setActiveTab('profile')}
+                                className={activeTab === 'profile' ? 'nav-btn active' : 'nav-btn'}
+                            >
+                                Profile
+                            </button>
+                        </nav>
+                    </aside>
+
+                    <main className="main">
+                        <div className="search-bar">
+                            <SearchIcon />
+                            <input
+                                type="text"
+                                placeholder="Search..."
+                                value={searchQuery}
+                                onChange={(e) => setSearchQuery(e.target.value)}
+                                className="search-input"
+                            />
+                        </div>
+
+                        <div className="content">
+                            {error && (
+                                <div className="error-message">
+                                    <p>{error}</p>
+                                    <button onClick={loadData} className="retry-btn">Retry</button>
+                                </div>
+                            )}
+                            
+                            <Section title="Recently viewed" items={recentlyViewed} />
+                            <Section title="Films & series" items={filmsAndSeries} />
+                            <Section title="Games" items={games} />
+                        </div>
+                    </main>
+
+                    <style>{`
+                        * {
+                            margin: 0;
+                            padding: 0;
+                            box-sizing: border-box;
+                        }
+
+                        .app {
+                            display: flex;
+                            min-height: 100vh;
+                            background: #1a1a1a;
+                            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+                            color: white;
+                        }
+
+                        .sidebar {
+                            width: 220px;
+                            background: #2d3748;
+                            padding: 20px;
+                            flex-shrink: 0;
+                        }
+
+                        .logo {
+                            padding: 20px 0;
+                            border-bottom: 2px solid white;
+                            margin-bottom: 30px;
+                        }
+
+                        .logo h1 {
+                            font-size: 18px;
+                            font-weight: 600;
+                            color: white;
+                        }
+
+                        .nav {
+                            display: flex;
+                            flex-direction: column;
+                            gap: 10px;
+                        }
+
+                        .nav-btn {
+                            padding: 14px 20px;
+                            border: none;
+                            background: transparent;
+                            color: white;
+                            font-size: 16px;
+                            font-weight: 600;
+                            text-align: left;
+                            border-radius: 8px;
+                            cursor: pointer;
+                            transition: background 0.2s;
+                        }
+
+                        .nav-btn:hover {
+                            background: rgba(255, 255, 255, 0.1);
+                        }
+
+                        .nav-btn.active {
+                            background: rgba(255, 255, 255, 0.15);
+                        }
+
+                        .main {
+                            flex: 1;
+                            background: #1a1a1a;
+                            display: flex;
+                            flex-direction: column;
+                        }
+
+                        .search-bar {
+                            background: #3d4555;
+                            padding: 20px 30px;
+                            display: flex;
+                            align-items: center;
+                            gap: 12px;
+                            border-bottom: 1px solid #2d3748;
+                        }
+
+                        .search-bar svg {
+                            color: #9ca3af;
+                        }
+
+                        .search-input {
+                            flex: 1;
+                            background: transparent;
+                            border: none;
+                            color: #9ca3af;
+                            font-size: 15px;
+                            outline: none;
+                        }
+
+                        .search-input::placeholder {
+                            color: #6b7280;
+                        }
+
+                        .content {
+                            padding: 30px;
+                            overflow-y: auto;
+                        }
+
+                        .error-message {
+                            background: #7f1d1d;
+                            border: 1px solid #991b1b;
+                            border-radius: 8px;
+                            padding: 20px;
+                            margin-bottom: 30px;
+                            text-align: center;
+                        }
+
+                        .error-message p {
+                            margin-bottom: 15px;
+                            color: #fecaca;
+                        }
+
+                        .retry-btn {
+                            background: #dc2626;
+                            color: white;
+                            border: none;
+                            padding: 10px 20px;
+                            border-radius: 6px;
+                            cursor: pointer;
+                            font-weight: 600;
+                        }
+
+                        .retry-btn:hover {
+                            background: #b91c1c;
+                        }
+
+                        .loading-text, .no-data {
+                            text-align: center;
+                            color: #9ca3af;
+                            padding: 40px;
+                            font-size: 16px;
+                        }
+
+                        .section {
+                            margin-bottom: 50px;
+                        }
+
+                        .section-header {
+                            display: flex;
+                            justify-content: space-between;
+                            align-items: center;
+                            margin-bottom: 20px;
+                        }
+
+                        .section-title {
+                            font-size: 22px;
+                            font-weight: 700;
+                            color: white;
+                        }
+
+                        .view-more {
+                            background: transparent;
+                            border: none;
+                            color: #9ca3af;
+                            font-size: 14px;
+                            cursor: pointer;
+                            padding: 8px 16px;
+                            border-radius: 6px;
+                            transition: all 0.2s;
+                        }
+
+                        .view-more:hover {
+                            color: white;
+                            background: rgba(255, 255, 255, 0.1);
+                        }
+
+                        .grid {
+                            display: grid;
+                            grid-template-columns: repeat(6, 1fr);
+                            gap: 16px;
+                        }
+
+                        .release-card {
+                            background: linear-gradient(135deg, #7f1d1d 0%, #991b1b 50%, #7f1d1d 100%);
+                            border-radius: 8px;
+                            overflow: hidden;
+                            position: relative;
+                            cursor: pointer;
+                            transition: transform 0.2s;
+                        }
+
+                        .release-card:hover {
+                            transform: translateY(-4px);
+                        }
+
+                        .ribbon {
+                            position: absolute;
+                            top: 30px;
+                            right: -10px;
+                            width: 40px;
+                            height: 60px;
+                            background: linear-gradient(135deg, #dc2626 0%, #991b1b 100%);
+                            clip-path: polygon(0 0, 100% 0, 100% 80%, 50% 100%, 0 80%);
+                            z-index: 2;
+                        }
+
+                        .badge {
+                            position: absolute;
+                            top: 10px;
+                            right: 10px;
+                            padding: 4px 12px;
+                            border-radius: 12px;
+                            font-size: 10px;
+                            font-weight: 700;
+                            color: white;
+                            z-index: 3;
+                            letter-spacing: 0.5px;
+                        }
+
+                        .poster {
+                            aspect-ratio: 2/3;
+                            display: flex;
+                            align-items: center;
+                            justify-content: center;
+                            background: linear-gradient(135deg, #7f1d1d 0%, #991b1b 100%);
+                            overflow: hidden;
+                        }
+
+                        .poster img {
+                            width: 100%;
+                            height: 100%;
+                            object-fit: cover;
+                        }
+
+                        .icon-text {
+                            color: white;
+                            font-size: 48px;
+                        }
+
+                        .info {
+                            padding: 12px;
+                            background: #0f0f0f;
+                        }
+
+                        .title {
+                            font-size: 13px;
+                            font-weight: 600;
+                            color: white;
+                            margin-bottom: 4px;
+                            white-space: nowrap;
+                            overflow: hidden;
+                            text-overflow: ellipsis;
+                        }
+
+                        .date {
+                            font-size: 11px;
+                            color: #9ca3af;
+                        }
+
+                        @media (max-width: 1400px) {
+                            .grid {
+                                grid-template-columns: repeat(5, 1fr);
+                            }
+                        }
+
+                        @media (max-width: 1200px) {
+                            .grid {
+                                grid-template-columns: repeat(4, 1fr);
+                            }
+                        }
+
+                        @media (max-width: 900px) {
+                            .grid {
+                                grid-template-columns: repeat(3, 1fr);
+                            }
+                        }
+
+                        @media (max-width: 600px) {
+                            .sidebar {
+                                display: none;
+                            }
+                            
+                            .grid {
+                                grid-template-columns: repeat(2, 1fr);
+                            }
+                        }
+                    `}</style>
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<ReleaseTracker />);
+    </script>
 </body>
 </html>
