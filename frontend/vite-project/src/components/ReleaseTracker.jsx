@@ -1,8 +1,12 @@
+// frontend/vite-project/src/components/ReleaseTracker.jsx
+// Complete merged version with authentication and favorites
+
 import React, { useState, useEffect, useCallback } from 'react';
-import { Search, Menu, X, Loader, AlertCircle, RefreshCw, Film, Gamepad2, Tv, BookOpen, Calendar, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Search, Menu, X, Loader, AlertCircle, RefreshCw, Film, Gamepad2, Tv, BookOpen, Calendar, ChevronLeft, ChevronRight, Heart, User, LogOut, LogIn } from 'lucide-react';
+import { useAuth } from '../contexts/AuthContext';
 
 // ===========================================
-// API Configuration for VITE
+// API Configuration
 // ===========================================
 const API_CONFIG = {
   BASE_URL: import.meta.env.VITE_API_URL || 'http://localhost:8000/api/v1',
@@ -12,20 +16,24 @@ const API_CONFIG = {
 // API Service
 // ===========================================
 const apiService = {
-  getHeaders() {
-    return {
+  getHeaders(token) {
+    const headers = {
       'Content-Type': 'application/json',
     };
+    if (token) {
+      headers['Authorization'] = `Bearer ${token}`;
+    }
+    return headers;
   },
 
-  async request(endpoint, options = {}) {
+  async request(endpoint, options = {}, token = null) {
     const url = `${API_CONFIG.BASE_URL}${endpoint}`;
     
     try {
       const response = await fetch(url, {
         ...options,
         headers: {
-          ...this.getHeaders(),
+          ...this.getHeaders(token),
           ...options.headers,
         },
       });
@@ -42,26 +50,42 @@ const apiService = {
     }
   },
 
-  async get(endpoint, params = {}) {
+  async get(endpoint, params = {}, token = null) {
     const cleanParams = Object.fromEntries(
       Object.entries(params).filter(([_, v]) => v != null && v !== '')
     );
     const queryString = new URLSearchParams(cleanParams).toString();
     const url = queryString ? `${endpoint}?${queryString}` : endpoint;
-    return this.request(url, { method: 'GET' });
+    return this.request(url, { method: 'GET' }, token);
   },
 
-  // API Methods
-  async healthCheck() {
-    return this.get('/health');
+  async post(endpoint, body, token = null) {
+    return this.request(endpoint, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }, token);
   },
 
+  async delete(endpoint, token = null) {
+    return this.request(endpoint, { method: 'DELETE' }, token);
+  },
+
+  // Favorites API
+  async getFavorites(token) {
+    return this.get('/auth/favorites', {}, token);
+  },
+
+  async addFavorite(releaseId, token, notes = null) {
+    return this.post('/auth/favorites', { releaseId, notes }, token);
+  },
+
+  async removeFavorite(releaseId, token) {
+    return this.delete(`/auth/favorites/${releaseId}`, token);
+  },
+
+  // Existing API methods
   async getReleases(params = {}) {
     return this.get('/releases', params);
-  },
-
-  async getReleaseById(id) {
-    return this.get(`/releases/${id}`);
   },
 
   async getUpcomingThisWeek(category = 'all') {
@@ -120,9 +144,141 @@ const useDebounce = (value, delay) => {
 };
 
 // ===========================================
+// Auth Modal Component
+// ===========================================
+const AuthModal = ({ onClose, initialMode = 'login' }) => {
+  const { register, login } = useAuth();
+  const [mode, setMode] = useState(initialMode);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  
+  const [formData, setFormData] = useState({
+    email: '',
+    username: '',
+    password: '',
+    displayName: '',
+  });
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setError('');
+    setLoading(true);
+
+    try {
+      if (mode === 'register') {
+        await register(
+          formData.email,
+          formData.username,
+          formData.password,
+          formData.displayName || formData.username
+        );
+      } else {
+        await login(formData.email || formData.username, formData.password);
+      }
+      onClose();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="modal-overlay" onClick={onClose}>
+      <div className="auth-modal" onClick={e => e.stopPropagation()}>
+        <button className="modal-close" onClick={onClose}>
+          <X size={24} />
+        </button>
+        
+        <div className="auth-modal-header">
+          <h2>{mode === 'login' ? 'Welcome Back' : 'Create Account'}</h2>
+          <p>{mode === 'login' ? 'Sign in to track your favorite releases' : 'Join to start tracking releases'}</p>
+        </div>
+
+        <form onSubmit={handleSubmit} className="auth-form">
+          {error && (
+            <div className="auth-error">
+              <AlertCircle size={16} />
+              {error}
+            </div>
+          )}
+
+          {mode === 'register' && (
+            <>
+              <input
+                type="email"
+                placeholder="Email"
+                value={formData.email}
+                onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                required
+              />
+              <input
+                type="text"
+                placeholder="Username"
+                value={formData.username}
+                onChange={(e) => setFormData({ ...formData, username: e.target.value })}
+                required
+                minLength={3}
+                maxLength={30}
+              />
+              <input
+                type="text"
+                placeholder="Display Name (optional)"
+                value={formData.displayName}
+                onChange={(e) => setFormData({ ...formData, displayName: e.target.value })}
+              />
+            </>
+          )}
+
+          {mode === 'login' && (
+            <input
+              type="text"
+              placeholder="Email or Username"
+              value={formData.email || formData.username}
+              onChange={(e) => setFormData({ ...formData, email: e.target.value, username: e.target.value })}
+              required
+            />
+          )}
+
+          <input
+            type="password"
+            placeholder="Password"
+            value={formData.password}
+            onChange={(e) => setFormData({ ...formData, password: e.target.value })}
+            required
+            minLength={8}
+          />
+
+          <button type="submit" className="auth-submit" disabled={loading}>
+            {loading ? <Loader className="spinner" size={18} /> : mode === 'login' ? 'Sign In' : 'Create Account'}
+          </button>
+        </form>
+
+        <div className="auth-toggle">
+          {mode === 'login' ? (
+            <p>
+              Don't have an account?{' '}
+              <button onClick={() => { setMode('register'); setError(''); }}>Sign up</button>
+            </p>
+          ) : (
+            <p>
+              Already have an account?{' '}
+              <button onClick={() => { setMode('login'); setError(''); }}>Sign in</button>
+            </p>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+};
+
+// ===========================================
 // Main Component
 // ===========================================
 const ReleaseTracker = () => {
+  const { user, token, isAuthenticated, logout } = useAuth();
+  const [showAuthModal, setShowAuthModal] = useState(false);
+  const [authModalMode, setAuthModalMode] = useState('login');
   const [activeTab, setActiveTab] = useState('discover');
   const [activeCategory, setActiveCategory] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
@@ -130,6 +286,8 @@ const ReleaseTracker = () => {
   const [searchLoading, setSearchLoading] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [selectedRelease, setSelectedRelease] = useState(null);
+  const [favorites, setFavorites] = useState(new Map());
+  const [favoritesData, setFavoritesData] = useState([]);
   
   // Pagination states
   const [filmsPage, setFilmsPage] = useState(1);
@@ -138,7 +296,7 @@ const ReleaseTracker = () => {
 
   const debouncedSearch = useDebounce(searchQuery, 300);
 
-  // Fetch upcoming this week
+  // Fetch data
   const { 
     data: weeklyData, 
     loading: weeklyLoading, 
@@ -149,7 +307,6 @@ const ReleaseTracker = () => {
     []
   );
 
-  // Fetch films & series
   const { 
     data: filmsData, 
     loading: filmsLoading, 
@@ -165,7 +322,6 @@ const ReleaseTracker = () => {
     [filmsPage]
   );
 
-  // Fetch games from RAWG endpoint
   const { 
     data: gamesData, 
     loading: gamesLoading, 
@@ -179,7 +335,6 @@ const ReleaseTracker = () => {
     [gamesPage]
   );
 
-  // Fetch all releases for browse tab
   const { 
     data: allReleasesData, 
     loading: allReleasesLoading, 
@@ -194,6 +349,59 @@ const ReleaseTracker = () => {
     }), [activeCategory, allReleasesPage]),
     [activeCategory, allReleasesPage]
   );
+
+  // Fetch favorites if authenticated
+  useEffect(() => {
+    if (isAuthenticated && token) {
+      fetchFavorites();
+    } else {
+      setFavorites(new Map());
+      setFavoritesData([]);
+    }
+  }, [isAuthenticated, token]);
+
+  const fetchFavorites = async () => {
+    try {
+      const data = await apiService.getFavorites(token);
+      const favMap = new Map();
+      data.favorites.forEach(fav => {
+        favMap.set(fav.release.id, true);
+      });
+      setFavorites(favMap);
+      setFavoritesData(data.favorites);
+    } catch (error) {
+      console.error('Failed to fetch favorites:', error);
+    }
+  };
+
+  const toggleFavorite = async (releaseId) => {
+    if (!isAuthenticated) {
+      setAuthModalMode('login');
+      setShowAuthModal(true);
+      return;
+    }
+
+    const isFavorite = favorites.has(releaseId);
+
+    try {
+      if (isFavorite) {
+        await apiService.removeFavorite(releaseId, token);
+        setFavorites(prev => {
+          const newMap = new Map(prev);
+          newMap.delete(releaseId);
+          return newMap;
+        });
+      } else {
+        await apiService.addFavorite(releaseId, token);
+        setFavorites(prev => new Map(prev).set(releaseId, true));
+      }
+      if (activeTab === 'favorites') {
+        await fetchFavorites();
+      }
+    } catch (error) {
+      console.error('Failed to toggle favorite:', error);
+    }
+  };
 
   // Handle search
   useEffect(() => {
@@ -220,7 +428,6 @@ const ReleaseTracker = () => {
     performSearch();
   }, [debouncedSearch]);
 
-  // Status badge mapping
   const getStatusBadge = (status) => {
     const badges = {
       delayed: { bg: '#f97316', text: 'DELAYED' },
@@ -231,7 +438,6 @@ const ReleaseTracker = () => {
     return badges[status] || null;
   };
 
-  // Category icon mapping
   const getCategoryIcon = (category) => {
     const icons = {
       film: Film,
@@ -242,7 +448,6 @@ const ReleaseTracker = () => {
     return icons[category] || Film;
   };
 
-  // Format date
   const formatDate = (dateString, precision = 'day') => {
     if (!dateString) return 'TBA';
     
@@ -268,7 +473,6 @@ const ReleaseTracker = () => {
     }
   };
 
-  // Loading Component
   const LoadingState = () => (
     <div className="loading-state">
       <Loader className="spinner" size={24} />
@@ -276,7 +480,6 @@ const ReleaseTracker = () => {
     </div>
   );
 
-  // Error Component
   const ErrorState = ({ message, onRetry }) => (
     <div className="error-state">
       <AlertCircle size={24} />
@@ -290,7 +493,6 @@ const ReleaseTracker = () => {
     </div>
   );
 
-  // Empty State Component
   const EmptyState = ({ message }) => (
     <div className="empty-state">
       <Calendar size={48} />
@@ -298,13 +500,13 @@ const ReleaseTracker = () => {
     </div>
   );
 
-  // Release Card Component
   const ReleaseCard = ({ item, onClick }) => {
     const badge = getStatusBadge(item.status);
     const CategoryIcon = getCategoryIcon(item.category);
+    const isFavorite = favorites.has(item.id);
     
     return (
-      <div className="release-card" onClick={() => onClick && onClick(item)}>
+      <div className="release-card">
         <div className="ribbon"></div>
         
         {badge && (
@@ -313,7 +515,18 @@ const ReleaseTracker = () => {
           </div>
         )}
 
-        <div className="poster">
+        <button
+          className={`favorite-btn ${isFavorite ? 'active' : ''}`}
+          onClick={(e) => {
+            e.stopPropagation();
+            toggleFavorite(item.id);
+          }}
+          title={isFavorite ? 'Remove from favorites' : 'Add to favorites'}
+        >
+          <Heart size={16} fill={isFavorite ? 'currentColor' : 'none'} />
+        </button>
+
+        <div className="poster" onClick={() => onClick && onClick(item)}>
           {item.posterUrl || item.poster_url ? (
             <img 
               src={item.posterUrl || item.poster_url} 
@@ -331,7 +544,7 @@ const ReleaseTracker = () => {
           </div>
         </div>
 
-        <div className="info">
+        <div className="info" onClick={() => onClick && onClick(item)}>
           <div className="category-tag">
             <CategoryIcon size={12} />
             {item.category}
@@ -351,7 +564,6 @@ const ReleaseTracker = () => {
     );
   };
 
-  // Pagination Component
   const Pagination = ({ currentPage, totalPages, onPageChange, hasNext, hasPrev }) => {
     if (totalPages <= 1) return null;
     
@@ -378,7 +590,6 @@ const ReleaseTracker = () => {
     );
   };
 
-  // Section Component
   const Section = ({ title, data, loading, error, onRetry, page, setPage, showPagination = true }) => (
     <div className="section">
       <div className="section-header">
@@ -419,12 +630,12 @@ const ReleaseTracker = () => {
     </div>
   );
 
-  // Release Detail Modal
   const ReleaseModal = ({ release, onClose }) => {
     if (!release) return null;
 
     const badge = getStatusBadge(release.status);
     const CategoryIcon = getCategoryIcon(release.category);
+    const isFavorite = favorites.has(release.id);
 
     return (
       <div className="modal-overlay" onClick={onClose}>
@@ -454,6 +665,14 @@ const ReleaseTracker = () => {
                   <CategoryIcon size={16} />
                   {release.category}
                 </div>
+                <button
+                  className={`modal-favorite-btn ${isFavorite ? 'active' : ''}`}
+                  onClick={() => toggleFavorite(release.id)}
+                  title={isFavorite ? 'Remove from favorites' : 'Add to favorites'}
+                >
+                  <Heart size={20} fill={isFavorite ? 'currentColor' : 'none'} />
+                  {isFavorite ? 'In Favorites' : 'Add to Favorites'}
+                </button>
               </div>
               
               <h2 className="modal-title">{release.title}</h2>
@@ -513,7 +732,6 @@ const ReleaseTracker = () => {
     );
   };
 
-  // Category filter buttons
   const CategoryFilters = () => {
     const categories = [
       { value: 'all', label: 'All', icon: null },
@@ -555,6 +773,9 @@ const ReleaseTracker = () => {
     refetchFilms();
     refetchGames();
     refetchAllReleases();
+    if (isAuthenticated) {
+      fetchFavorites();
+    }
   };
 
   return (
@@ -603,6 +824,19 @@ const ReleaseTracker = () => {
             <Gamepad2 size={20} />
             Games
           </button>
+          
+          {isAuthenticated && (
+            <button
+              onClick={() => handleNavClick('favorites')}
+              className={activeTab === 'favorites' ? 'nav-btn active' : 'nav-btn'}
+            >
+              <Heart size={20} />
+              My Favorites
+              {favoritesData.length > 0 && (
+                <span className="badge-count">{favoritesData.length}</span>
+              )}
+            </button>
+          )}
         </nav>
 
         <div className="sidebar-footer">
@@ -610,12 +844,34 @@ const ReleaseTracker = () => {
             <RefreshCw size={16} />
             Refresh Data
           </button>
+          
+          {isAuthenticated ? (
+            <>
+              <div className="user-info">
+                <div className="user-avatar">
+                  <User size={20} />
+                </div>
+                <div className="user-details">
+                  <div className="user-name">{user?.displayName || user?.username}</div>
+                  <div className="user-email">{user?.email}</div>
+                </div>
+              </div>
+              <button className="logout-btn" onClick={logout}>
+                <LogOut size={16} />
+                Sign Out
+              </button>
+            </>
+          ) : (
+            <button className="login-btn" onClick={() => { setAuthModalMode('login'); setShowAuthModal(true); }}>
+              <LogIn size={16} />
+              Sign In
+            </button>
+          )}
         </div>
       </aside>
 
       {/* Main Content */}
       <main className="main">
-        {/* Search Bar */}
         <div className="search-bar">
           <button className="menu-btn" onClick={() => setSidebarOpen(true)}>
             <Menu size={24} />
@@ -631,7 +887,6 @@ const ReleaseTracker = () => {
           {searchLoading && <Loader className="spinner" size={20} />}
         </div>
 
-        {/* Search Results */}
         {searchQuery.length >= 2 && (
           <div className="search-results">
             <div className="search-results-header">
@@ -656,7 +911,6 @@ const ReleaseTracker = () => {
           </div>
         )}
 
-        {/* Content */}
         <div className="content">
           <div className="content-wrapper">
             {activeTab === 'discover' && (
@@ -728,12 +982,52 @@ const ReleaseTracker = () => {
                 setPage={setGamesPage}
               />
             )}
+
+            {activeTab === 'favorites' && (
+              <div className="favorites-section">
+                <h2>My Favorites</h2>
+                {!isAuthenticated ? (
+                  <div className="empty-state">
+                    <Heart size={48} />
+                    <p>Sign in to see your favorites</p>
+                    <button 
+                      className="auth-cta-btn"
+                      onClick={() => { setAuthModalMode('login'); setShowAuthModal(true); }}
+                    >
+                      Sign In
+                    </button>
+                  </div>
+                ) : favoritesData.length === 0 ? (
+                  <div className="empty-state">
+                    <Heart size={48} />
+                    <p>No favorites yet</p>
+                    <p className="empty-subtitle">Start adding releases to your favorites!</p>
+                  </div>
+                ) : (
+                  <div className="grid">
+                    {favoritesData.map(fav => (
+                      <ReleaseCard
+                        key={fav.release.id}
+                        item={fav.release}
+                        onClick={setSelectedRelease}
+                      />
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         </div>
       </main>
 
-      {/* Release Detail Modal */}
       <ReleaseModal release={selectedRelease} onClose={() => setSelectedRelease(null)} />
+
+      {showAuthModal && (
+        <AuthModal
+          onClose={() => setShowAuthModal(false)}
+          initialMode={authModalMode}
+        />
+      )}
 
       <style>{`
         * {
@@ -768,7 +1062,6 @@ const ReleaseTracker = () => {
           z-index: 40;
         }
 
-        /* Sidebar */
         .sidebar {
           width: 240px;
           min-width: 240px;
@@ -836,6 +1129,7 @@ const ReleaseTracker = () => {
           border-radius: 10px;
           cursor: pointer;
           transition: all 0.2s;
+          position: relative;
         }
 
         .nav-btn:hover {
@@ -848,13 +1142,23 @@ const ReleaseTracker = () => {
           color: white;
         }
 
+        .badge-count {
+          margin-left: auto;
+          background: #ef4444;
+          color: white;
+          font-size: 11px;
+          padding: 2px 8px;
+          border-radius: 10px;
+          font-weight: 600;
+        }
+
         .sidebar-footer {
           margin-top: auto;
           padding-top: 20px;
           border-top: 1px solid rgba(255,255,255,0.1);
         }
 
-        .refresh-btn {
+        .refresh-btn, .logout-btn, .login-btn {
           display: flex;
           align-items: center;
           justify-content: center;
@@ -868,13 +1172,55 @@ const ReleaseTracker = () => {
           width: 100%;
           font-size: 14px;
           transition: background 0.2s;
+          margin-bottom: 10px;
         }
 
-        .refresh-btn:hover {
+        .refresh-btn:hover, .logout-btn:hover, .login-btn:hover {
           background: rgba(255,255,255,0.2);
         }
 
-        /* Main */
+        .user-info {
+          display: flex;
+          align-items: center;
+          gap: 12px;
+          padding: 12px;
+          background: rgba(255, 255, 255, 0.05);
+          border-radius: 10px;
+          margin-bottom: 10px;
+        }
+
+        .user-avatar {
+          width: 40px;
+          height: 40px;
+          border-radius: 50%;
+          background: linear-gradient(135deg, #f97316, #ef4444);
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          flex-shrink: 0;
+        }
+
+        .user-details {
+          flex: 1;
+          min-width: 0;
+        }
+
+        .user-name {
+          font-weight: 600;
+          font-size: 14px;
+          white-space: nowrap;
+          overflow: hidden;
+          text-overflow: ellipsis;
+        }
+
+        .user-email {
+          font-size: 12px;
+          color: #a0aec0;
+          white-space: nowrap;
+          overflow: hidden;
+          text-overflow: ellipsis;
+        }
+
         .main {
           flex: 1;
           background: #1a1a1a;
@@ -967,7 +1313,6 @@ const ReleaseTracker = () => {
           color: #1a1a1a;
         }
 
-        /* Content */
         .content {
           flex: 1;
           padding: 30px;
@@ -1054,6 +1399,28 @@ const ReleaseTracker = () => {
           color: #fc8181;
         }
 
+        .empty-subtitle {
+          margin-top: 8px;
+          font-size: 14px;
+        }
+
+        .auth-cta-btn {
+          margin-top: 16px;
+          padding: 12px 32px;
+          background: linear-gradient(135deg, #f97316, #ef4444);
+          border: none;
+          color: white;
+          border-radius: 10px;
+          cursor: pointer;
+          font-weight: 600;
+          font-size: 15px;
+          transition: transform 0.2s;
+        }
+
+        .auth-cta-btn:hover {
+          transform: scale(1.05);
+        }
+
         .retry-btn {
           display: flex;
           align-items: center;
@@ -1078,7 +1445,6 @@ const ReleaseTracker = () => {
           gap: 20px;
         }
 
-        /* Release Card */
         .release-card {
           background: linear-gradient(145deg, #2d3748, #1a202c);
           border-radius: 12px;
@@ -1118,6 +1484,34 @@ const ReleaseTracker = () => {
           z-index: 3;
           letter-spacing: 0.5px;
           text-transform: uppercase;
+        }
+
+        .favorite-btn {
+          position: absolute;
+          top: 50px;
+          left: 10px;
+          z-index: 5;
+          background: rgba(0, 0, 0, 0.6);
+          border: none;
+          border-radius: 50%;
+          width: 36px;
+          height: 36px;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          color: white;
+          cursor: pointer;
+          transition: all 0.2s;
+        }
+
+        .favorite-btn:hover {
+          background: rgba(0, 0, 0, 0.8);
+          transform: scale(1.1);
+        }
+
+        .favorite-btn.active {
+          color: #ef4444;
+          background: rgba(239, 68, 68, 0.2);
         }
 
         .poster {
@@ -1197,7 +1591,6 @@ const ReleaseTracker = () => {
           text-overflow: ellipsis;
         }
 
-        /* Pagination */
         .pagination {
           display: flex;
           align-items: center;
@@ -1234,7 +1627,6 @@ const ReleaseTracker = () => {
           font-size: 14px;
         }
 
-        /* Modal */
         .modal-overlay {
           position: fixed;
           top: 0;
@@ -1249,7 +1641,7 @@ const ReleaseTracker = () => {
           padding: 20px;
         }
 
-        .modal-content {
+        .modal-content, .auth-modal {
           background: #2d3748;
           border-radius: 16px;
           max-width: 800px;
@@ -1257,6 +1649,11 @@ const ReleaseTracker = () => {
           max-height: 90vh;
           overflow-y: auto;
           position: relative;
+        }
+
+        .auth-modal {
+          max-width: 400px;
+          padding: 32px;
         }
 
         .modal-close {
@@ -1279,6 +1676,94 @@ const ReleaseTracker = () => {
 
         .modal-close:hover {
           background: rgba(0,0,0,0.7);
+        }
+
+        .auth-modal-header {
+          text-align: center;
+          margin-bottom: 28px;
+        }
+
+        .auth-modal-header h2 {
+          font-size: 24px;
+          font-weight: 700;
+          margin-bottom: 8px;
+        }
+
+        .auth-modal-header p {
+          color: #a0aec0;
+          font-size: 14px;
+        }
+
+        .auth-form {
+          display: flex;
+          flex-direction: column;
+          gap: 14px;
+        }
+
+        .auth-form input {
+          padding: 12px 16px;
+          background: #1a202c;
+          border: 1px solid #4a5568;
+          border-radius: 8px;
+          color: white;
+          font-size: 15px;
+        }
+
+        .auth-form input:focus {
+          outline: none;
+          border-color: #f97316;
+        }
+
+        .auth-error {
+          display: flex;
+          align-items: center;
+          gap: 8px;
+          padding: 10px 14px;
+          background: rgba(239, 68, 68, 0.1);
+          border: 1px solid #ef4444;
+          border-radius: 8px;
+          color: #fc8181;
+          font-size: 13px;
+        }
+
+        .auth-submit {
+          padding: 12px;
+          background: linear-gradient(135deg, #f97316, #ef4444);
+          border: none;
+          border-radius: 8px;
+          color: white;
+          font-weight: 600;
+          font-size: 15px;
+          cursor: pointer;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          gap: 8px;
+          transition: transform 0.2s;
+        }
+
+        .auth-submit:hover:not(:disabled) {
+          transform: scale(1.02);
+        }
+
+        .auth-submit:disabled {
+          opacity: 0.6;
+          cursor: not-allowed;
+        }
+
+        .auth-toggle {
+          text-align: center;
+          margin-top: 20px;
+          color: #a0aec0;
+          font-size: 14px;
+        }
+
+        .auth-toggle button {
+          background: none;
+          border: none;
+          color: #f97316;
+          cursor: pointer;
+          font-weight: 600;
         }
 
         .modal-body {
@@ -1307,6 +1792,7 @@ const ReleaseTracker = () => {
           align-items: center;
           gap: 12px;
           margin-bottom: 12px;
+          flex-wrap: wrap;
         }
 
         .modal-badge {
@@ -1325,6 +1811,31 @@ const ReleaseTracker = () => {
           color: #a0aec0;
           font-size: 13px;
           text-transform: capitalize;
+        }
+
+        .modal-favorite-btn {
+          display: flex;
+          align-items: center;
+          gap: 8px;
+          padding: 8px 16px;
+          background: rgba(255, 255, 255, 0.1);
+          border: 1px solid #4a5568;
+          color: white;
+          border-radius: 20px;
+          cursor: pointer;
+          font-size: 13px;
+          transition: all 0.2s;
+          margin-left: auto;
+        }
+
+        .modal-favorite-btn:hover {
+          background: rgba(255, 255, 255, 0.2);
+        }
+
+        .modal-favorite-btn.active {
+          background: rgba(239, 68, 68, 0.2);
+          border-color: #ef4444;
+          color: #ef4444;
         }
 
         .modal-title {
@@ -1406,7 +1917,12 @@ const ReleaseTracker = () => {
           transform: scale(1.05);
         }
 
-        /* Responsive */
+        .favorites-section h2 {
+          font-size: 28px;
+          font-weight: 700;
+          margin-bottom: 24px;
+        }
+
         @media (min-width: 1800px) {
           .grid {
             grid-template-columns: repeat(6, 1fr);
@@ -1499,6 +2015,18 @@ const ReleaseTracker = () => {
           .modal-info {
             padding: 18px;
           }
+
+          .modal-favorite-btn {
+            margin-left: 0;
+            margin-top: 8px;
+            width: 100%;
+            justify-content: center;
+          }
+
+          .modal-header {
+            flex-direction: column;
+            align-items: flex-start;
+          }
         }
 
         @media (max-width: 480px) {
@@ -1546,12 +2074,38 @@ const ReleaseTracker = () => {
             padding: 8px 14px;
             font-size: 12px;
           }
+
+          .favorite-btn {
+            width: 32px;
+            height: 32px;
+            top: 44px;
+          }
+
+          .auth-modal {
+            padding: 24px 20px;
+            margin: 10px;
+          }
+
+          .auth-modal-header h2 {
+            font-size: 20px;
+          }
         }
 
         @media (max-width: 360px) {
           .grid {
             grid-template-columns: 1fr 1fr;
             gap: 10px;
+          }
+
+          .favorite-btn {
+            width: 28px;
+            height: 28px;
+            top: 40px;
+          }
+
+          .favorite-btn svg {
+            width: 14px;
+            height: 14px;
           }
         }
 

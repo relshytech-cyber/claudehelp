@@ -1,10 +1,12 @@
-import ReleaseTracker from './components/ReleaseTracker';
+// frontend/vite-project/src/App.jsx
+import { AuthProvider } from './contexts/AuthContext';
+import ReleaseTrackerWithAuth from './components/ReleaseTrackerWithAuth';
 
 function App() {
   return (
-    <div>
-      <ReleaseTracker />
-    </div>
+    <AuthProvider>
+      <ReleaseTrackerWithAuth />
+    </AuthProvider>
   );
 }
 

@@ -70,3 +70,23 @@ def get_rate_limit_headers(request: Request) -> dict:
     return getattr(request.state, "rate_limit_headers", {})
 
 
+from fastapi.security import OAuth2PasswordBearer
+from app.database.user_models import SessionModel
+
+# This tells FastAPI that the login URL is /api/auth/login
+oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/auth/login")
+
+async def get_current_user(token: str = Depends(oauth2_scheme)):
+    """
+    Check if the user is logged in by looking up the token in the database.
+    """
+    session = await SessionModel.get_by_token(token)
+    
+    if not session:
+        raise HTTPException(
+            status_code=401,
+            detail="Invalid or expired token",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    
+    return session

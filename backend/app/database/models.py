@@ -12,6 +12,7 @@ from sqlalchemy.orm import relationship, declarative_base
 from sqlalchemy.sql import func
 from datetime import datetime, date
 import enum
+from app.database.user_models import User, UserSession, Favorite
 
 
 Base = declarative_base()
